@@ -1,0 +1,38 @@
+name: Tải thư viện ML Kit
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  libs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Tải thư viện
+        run: |
+          cat > pom.xml <<'EOF'
+          <project xmlns="http://maven.apache.org/POM/4.0.0">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>x</groupId><artifactId>x</artifactId><version>1</version><packaging>pom</packaging>
+            <repositories><repository><id>google</id><url>https://maven.google.com</url></repository></repositories>
+            <dependencies>
+              <dependency><groupId>com.google.mlkit</groupId><artifactId>text-recognition</artifactId><version>16.0.1</version><type>aar</type></dependency>
+              <dependency><groupId>com.google.mlkit</groupId><artifactId>text-recognition-chinese</artifactId><version>16.0.1</version><type>aar</type></dependency>
+              <dependency><groupId>com.google.mlkit</groupId><artifactId>text-recognition-japanese</artifactId><version>16.0.1</version><type>aar</type></dependency>
+              <dependency><groupId>com.google.mlkit</groupId><artifactId>text-recognition-korean</artifactId><version>16.0.1</version><type>aar</type></dependency>
+            </dependencies>
+          </project>
+          EOF
+          mvn -B dependency:copy-dependencies -DoutputDirectory=libs -DincludeScope=runtime
+          cd libs
+          for f in *.aar; do unzip -p "$f" classes.jar > "${f%.aar}.jar" 2>/dev/null || rm -f "${f%.aar}.jar"; done
+          ls -l
+          zip -qr ../mlkit-libs.zip .
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: libs-${{ github.run_number }}
+          files: mlkit-libs.zip
