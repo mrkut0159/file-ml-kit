@@ -8,24 +8,36 @@ jobs:
   libs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
       - name: Tải thư viện
         run: |
-          curl -fL https://github.com/coursier/coursier/releases/latest/download/cs-x86_64-pc-linux.gz | gzip -d > cs
-          chmod +x cs
-          ./cs fetch -r google -A aar,jar \
+          mkdir libs && cd libs
+          for c in \
             com.google.mlkit:text-recognition:16.0.1 \
             com.google.mlkit:text-recognition-chinese:16.0.1 \
             com.google.mlkit:text-recognition-japanese:16.0.1 \
-            com.google.mlkit:text-recognition-korean:16.0.1 > list.txt
-          cat list.txt
-          mkdir libs
-          grep -v "/androidx/\|/org/jetbrains/" list.txt | while read f; do cp "$f" libs/; done
-          cd libs
-          for f in *.aar; do unzip -p "$f" classes.jar > "${f%.aar}.jar" 2>/dev/null || rm -f "${f%.aar}.jar"; done
+            com.google.mlkit:text-recognition-korean:16.0.1 \
+            com.google.mlkit:text-recognition-bundled-common:17.0.0 \
+            com.google.mlkit:common:18.11.0 \
+            com.google.mlkit:vision-common:17.3.0 \
+            com.google.mlkit:vision-interfaces:16.3.0 \
+            com.google.android.gms:play-services-mlkit-text-recognition:19.0.1 \
+            com.google.android.gms:play-services-mlkit-text-recognition-common:19.1.0 \
+            com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.1 \
+            com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.1 \
+            com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1 \
+            com.google.android.gms:play-services-tasks:18.2.0 \
+            com.google.android.gms:play-services-base:18.5.0 \
+            com.google.android.gms:play-services-basement:18.4.0
+          do
+            g=${c%%:*}; r=${c#*:}; a=${r%%:*}; v=${r##*:}
+            u=https://maven.google.com/$(echo $g | tr . /)/$a/$v/$a-$v
+            if curl -fsSL -o $a-$v.aar $u.aar; then
+              unzip -p $a-$v.aar classes.jar > $a-$v.jar || rm -f $a-$v.jar
+            else
+              rm -f $a-$v.aar
+              curl -fsSL -o $a-$v.jar $u.jar || { echo "KHÔNG TẢI ĐƯỢC $c"; exit 1; }
+            fi
+          done
           ls -l
           zip -qr ../mlkit-libs.zip .
       - uses: softprops/action-gh-release@v2
